@@ -1,0 +1,68 @@
+# SCx61 Capstone (Gravity Gurus) - 3-node MPI cluster definition
+# Adapted from reference_labs/2-MPI-point-to-point/config/compose.yaml:
+#   - Placed at repository root as docker-compose.yml
+#   - Build context set to "." (root Dockerfile)
+#   - Entire repo root mounted at /home/student/work on all 3 nodes
+#   - Preserves node0, node1, node2 hostnames, clusternet, SSH healthchecks, and student setup
+name: scx61-gravity-gurus-nbody
+
+services:
+  node0:
+    build:
+      context: .
+    hostname: node0
+    container_name: node0
+    networks:
+      - clusternet
+    healthcheck:
+      test: ["CMD-SHELL", "ssh-keyscan -T 1 -p 22 127.0.0.1 2>/dev/null | grep -q '^127.0.0.1 ssh-' || exit 1"]
+      interval: 20s
+      timeout: 2s
+      retries: 3
+      start_period: 5s
+    ports:
+      - "2222:22"
+    volumes:
+      - .:/home/student/work
+
+  node1:
+    build:
+      context: .
+    hostname: node1
+    container_name: node1
+    networks:
+      - clusternet
+    healthcheck:
+      test: ["CMD-SHELL", "ssh-keyscan -T 1 -p 22 127.0.0.1 2>/dev/null | grep -q '^127.0.0.1 ssh-' || exit 1"]
+      interval: 20s
+      timeout: 2s
+      retries: 3
+      start_period: 5s
+    depends_on:
+      node0:
+        condition: service_healthy
+    volumes:
+      - .:/home/student/work
+
+  node2:
+    build:
+      context: .
+    hostname: node2
+    container_name: node2
+    networks:
+      - clusternet
+    healthcheck:
+      test: ["CMD-SHELL", "ssh-keyscan -T 1 -p 22 127.0.0.1 2>/dev/null | grep -q '^127.0.0.1 ssh-' || exit 1"]
+      interval: 20s
+      timeout: 2s
+      retries: 3
+      start_period: 5s
+    depends_on:
+      node0:
+        condition: service_healthy
+    volumes:
+      - .:/home/student/work
+
+networks:
+  clusternet:
+    driver: bridge
