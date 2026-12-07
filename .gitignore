@@ -1,0 +1,29 @@
+# Environment & secrets
+.env
+*.pem
+*.key
+id_ed25519
+id_ed25519.*
+id_rsa*
+
+# Python caches
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.venv/
+venv/
+
+# Temporary test/verification artifacts
+.perm_test
+*.log
+
+# Generated large datasets or intermediate simulation dumps
+data/*.npy
+data/*.npz
+data/*.csv
+!data/sample/**
+
+# OS files
+.DS_Store
+Thumbs.db
