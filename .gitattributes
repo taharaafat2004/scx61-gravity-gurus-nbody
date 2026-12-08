@@ -1,0 +1,5 @@
+*.sh text eol=lf
+*.py text eol=lf
+hostfile text eol=lf
+Makefile text eol=lf
+entrypoint.sh text eol=lf
