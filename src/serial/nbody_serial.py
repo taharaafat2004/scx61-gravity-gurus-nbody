@@ -88,13 +88,6 @@ def main(argv: Optional[List[str]] = None) -> None:
     parser.add_argument("--out", type=str, default=None, help="Optional .npz output path for final state")
     args = parser.parse_args(argv)
 
-    if args.steps < 1:
-        parser.error("--steps must be at least 1")
-    if args.dt <= 0:
-        parser.error("--dt must be positive")
-    if args.softening < 0:
-        parser.error("--softening cannot be negative")
-
     if args.input:
         pos, vel, mass = load_state(args.input)
     else:
