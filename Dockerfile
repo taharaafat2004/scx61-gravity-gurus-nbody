@@ -1,5 +1,8 @@
-# SCx61 Capstone (Gravity Gurus) - node image (adapted from Week 2 lab image).
-# One image, used for node0 / node1 / node2.
+# SCx61 Capstone (Gravity Gurus) - 5-node MPI + Ray cluster image
+# Adapted from reference_labs/5-Ray/source_code/Dockerfile:
+#   - Debian bookworm-slim + SSH + non-root `student` user
+#   - Open MPI 4.1.4 + NumPy 1.24.2 + mpi4py 3.1.4 + Pillow
+#   - Ray 2.60.0 (pinned to match Lab 5 and avoid Ray >= 2.61 default auth token change)
 FROM debian:bookworm-slim
 
 ENV DEBIAN_FRONTEND=noninteractive
@@ -24,7 +27,7 @@ RUN ssh-keygen -t ed25519 -N "" -f /home/student/.ssh/id_ed25519 -C "scx61-clust
     && chmod 644 /home/student/.ssh/id_ed25519.pub \
     && chown -R student:student /home/student/.ssh
 
-# No host-key prompts between OUR OWN lab nodes (never do this on real hosts).
+# No host-key prompts between OUR OWN 5 lab nodes (never do this on real hosts).
 RUN printf 'Host node0 node1 node2 node3 node4\n\tStrictHostKeyChecking no\n\tUserKnownHostsFile /dev/null\n\tLogLevel ERROR\n' \
     > /home/student/.ssh/config \
     && chmod 600 /home/student/.ssh/config \
@@ -44,13 +47,14 @@ RUN ssh-keygen -A
 EXPOSE 22
 
 # --- Week 2 part: MPI + Python stack (all from Debian apt) ---------------
-#   openmpi-bin    : mpirun (Open MPI 4.1.4 on bookworm)
-#   python3-numpy  : numerical arrays
-#   python3-pil    : image/plot export helper
-#   python3-mpi4py : Python bindings for MPI
 RUN apt-get update && apt-get install -y --no-install-recommends \
         openmpi-bin python3-numpy python3-pil python3-mpi4py \
     && rm -rf /var/lib/apt/lists/*
+
+# --- Week 5 part: Ray distributed runtime (pinned to 2.60.0) -------------
+RUN apt-get update && apt-get install -y --no-install-recommends python3-pip \
+    && rm -rf /var/lib/apt/lists/* \
+    && python3 -m pip install --no-cache-dir --break-system-packages "ray==2.60.0"
 
 # Shared work folder (compose bind-mounts the project root over it).
 RUN mkdir -p /home/student/work && chown student:student /home/student/work
