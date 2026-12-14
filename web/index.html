@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gravity Gurus: N-Body Simulation &amp; Distributed Comparator</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to main workbench</a>
+
+  <header class="topbar">
+    <div class="topbar-brand">
+      <svg class="brand-mark" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.5" opacity="0.45" />
+        <ellipse cx="12" cy="12" rx="9" ry="3.8" transform="rotate(-24 12 12)" fill="none" stroke="currentColor" stroke-width="1.5" />
+        <circle cx="12" cy="12" r="2.2" fill="currentColor" />
+        <circle cx="18.6" cy="9.2" r="1.6" fill="currentColor" />
+      </svg>
+      <div>
+        <h1 class="brand-title">Gravity Gurus</h1>
+        <p class="brand-subtitle">SCx61 Distributed N-Body Workbench · 5 Nodes · 10 Workers</p>
+      </div>
+    </div>
+
+    <nav class="tablist" role="tablist" aria-label="Workbench views">
+      <button
+        id="tab-observatory"
+        class="tab-btn"
+        type="button"
+        role="tab"
+        aria-selected="true"
+        aria-controls="panel-observatory"
+        data-view="observatory"
+      >
+        Observatory
+      </button>
+      <button
+        id="tab-benchmarks"
+        class="tab-btn"
+        type="button"
+        role="tab"
+        aria-selected="false"
+        aria-controls="panel-benchmarks"
+        data-view="benchmarks"
+      >
+        Benchmarks &amp; Extension
+      </button>
+      <button
+        id="tab-evidence"
+        class="tab-btn"
+        type="button"
+        role="tab"
+        aria-selected="false"
+        aria-controls="panel-evidence"
+        data-view="evidence"
+      >
+        Correctness &amp; Failure Log
+      </button>
+    </nav>
+
+    <div class="topbar-meta">
+      <span class="status-badge" id="data-status-badge">Loading dataset…</span>
+    </div>
+  </header>
+
+  <main id="main-content" class="workbench">
+    <div id="load-error" class="error-banner" role="alert" hidden>
+      <div>
+        <strong>Could not load repository benchmark data.</strong>
+        <span id="load-error-detail">Start the local server with <code>make web</code> and reload.</span>
+      </div>
+      <button type="button" class="btn btn-secondary" id="retry-load-btn">Retry</button>
+    </div>
+
+    <!-- VIEW 1: OBSERVATORY -->
+    <section
+      id="panel-observatory"
+      class="view-panel"
+      role="tabpanel"
+      aria-labelledby="tab-observatory"
+    >
+      <div class="observatory-grid">
+        <div class="stage-column">
+          <div class="panel canvas-panel">
+            <div class="panel-header">
+              <div>
+                <h2 class="panel-title">Live Velocity-Verlet 3D Observatory</h2>
+                <p class="panel-note" id="sim-subtitle">
+                  N = 240 bodies · seed = 42 · dt = 0.005 · ε = 0.05 · drag to orbit, scroll to zoom
+                </p>
+              </div>
+              <div class="toolbar" role="group" aria-label="Simulation playback controls">
+                <button type="button" class="btn btn-primary" id="play-pause-btn">Pause</button>
+                <button type="button" class="btn btn-secondary" id="step-btn" title="Advance one Velocity-Verlet step (.)">Step</button>
+                <button type="button" class="btn btn-secondary" id="reset-sim-btn">Reset t=0</button>
+                <button type="button" class="btn btn-ghost" id="reset-cam-btn">Reset View</button>
+              </div>
+            </div>
+
+            <div class="canvas-wrap">
+              <canvas id="nbody-canvas" width="900" height="540" aria-label="Interactive 3D N-body particle simulation"></canvas>
+              <div class="canvas-hud">
+                <span class="hud-chip" id="hud-step">Step 0</span>
+                <span class="hud-chip" id="hud-time">t = 0.000</span>
+                <span class="hud-chip" id="hud-mode-chip">Mode: MPI Allgatherv (P=10)</span>
+              </div>
+            </div>
+
+            <div class="canvas-footer">
+              <div class="control-inline">
+                <label for="speed-select">Playback rate</label>
+                <select id="speed-select" class="select-input">
+                  <option value="1">1 step / frame</option>
+                  <option value="2" selected>2 steps / frame</option>
+                  <option value="4">4 steps / frame</option>
+                </select>
+              </div>
+              <label class="checkbox-label">
+                <input type="checkbox" id="trails-toggle" checked />
+                <span>Particle trails</span>
+              </label>
+              <label class="checkbox-label">
+                <input type="checkbox" id="partition-color-toggle" checked />
+                <span>Color by rank/worker</span>
+              </label>
+              <label class="checkbox-label">
+                <input type="checkbox" id="axes-toggle" checked />
+                <span>Spatial axes</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- Communication Topology Visualizer -->
+          <div class="panel topology-panel">
+            <div class="panel-header">
+              <div>
+                <h2 class="panel-title">Position-Exchange Pattern Visualizer</h2>
+                <p class="panel-note" id="topology-caption">
+                  Synchronized with the selected backend and worker count P.
+                </p>
+              </div>
+              <div class="toolbar">
+                <button type="button" class="btn btn-secondary btn-sm" id="topo-step-btn">Next Comm Round</button>
+              </div>
+            </div>
+            <div class="topology-body">
+              <canvas id="topology-canvas" width="900" height="240" aria-label="Communication pattern diagram"></canvas>
+              <div class="topology-explain" id="topology-explain"></div>
+            </div>
+          </div>
+        </div>
+
+        <aside class="inspector-column" aria-label="Simulation parameters and telemetry">
+          <div class="panel">
+            <div class="panel-header">
+              <h2 class="panel-title">Execution Engine &amp; Cluster</h2>
+            </div>
+
+            <div class="mode-selector" role="radiogroup" aria-label="Select execution engine">
+              <button type="button" class="mode-option" data-mode="serial" role="radio" aria-checked="false">
+                <span class="series-dot dot-serial"></span>
+                <span class="mode-name">Serial Oracle</span>
+                <span class="mode-meta">1 process · O(N²)</span>
+              </button>
+              <button type="button" class="mode-option" data-mode="allgather" role="radio" aria-checked="true">
+                <span class="series-dot dot-allgather"></span>
+                <span class="mode-name">MPI Allgatherv</span>
+                <span class="mode-meta">Collective · uneven N</span>
+              </button>
+              <button type="button" class="mode-option" data-mode="ring" role="radio" aria-checked="false">
+                <span class="series-dot dot-ring"></span>
+                <span class="mode-name">MPI Ring Sendrecv</span>
+                <span class="mode-meta">P−1 shifts · low mem</span>
+              </button>
+              <button type="button" class="mode-option" data-mode="ray" role="radio" aria-checked="false">
+                <span class="series-dot dot-ray"></span>
+                <span class="mode-name">Ray Tasks</span>
+                <span class="mode-meta">Object store · @remote</span>
+              </button>
+            </div>
+
+            <div class="field-group">
+              <div class="field-label-row">
+                <label for="workers-range">MPI Ranks / Ray Workers (<code>P</code>)</label>
+                <span class="mono-val" id="workers-value">10</span>
+              </div>
+              <input id="workers-range" type="range" min="0" max="5" step="1" value="5" />
+              <div class="range-ticks" aria-hidden="true">
+                <span>1</span><span>2</span><span>4</span><span>6</span><span>8</span><span>10</span>
+              </div>
+            </div>
+
+            <div class="field-group">
+              <div class="field-label-row">
+                <label for="n-compare-select">Benchmark Workload (<code>N</code>)</label>
+              </div>
+              <select id="n-compare-select" class="select-input full-width">
+                <option value="240">N = 240 (sample · comm-bound)</option>
+                <option value="600">N = 600 (small)</option>
+                <option value="1200">N = 1,200 (crossover)</option>
+                <option value="2400" selected>N = 2,400 (scaling suite)</option>
+                <option value="3600">N = 3,600 (compute-heavy)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-header">
+              <h2 class="panel-title">Live Physics Telemetry</h2>
+            </div>
+            <dl class="metric-list">
+              <div class="metric-row">
+                <dt>Total Energy (E = K + U)</dt>
+                <dd class="mono-val" id="metric-energy">-0.497758</dd>
+              </div>
+              <div class="metric-row">
+                <dt>Kinetic / Potential (K / U)</dt>
+                <dd class="mono-val" id="metric-ku">0.000 / 0.000</dd>
+              </div>
+              <div class="metric-row">
+                <dt>Max Relative Drift (D<sub>E</sub>)</dt>
+                <dd class="mono-val" id="metric-drift">0.000000%</dd>
+              </div>
+              <div class="metric-row">
+                <dt>Bodies per Rank (N / P)</dt>
+                <dd class="mono-val" id="metric-bodies-per-rank">24</dd>
+              </div>
+              <div class="metric-row">
+                <dt>Received / Rank / Step</dt>
+                <dd class="mono-val" id="metric-bytes-rank">0 B</dd>
+              </div>
+              <div class="metric-row">
+                <dt>Cluster Traffic / Step</dt>
+                <dd class="mono-val" id="metric-bytes-total">0 B</dd>
+              </div>
+            </dl>
+          </div>
+
+          <div class="panel">
+            <div class="panel-header">
+              <h2 class="panel-title">Measured Step Time (Real Cluster)</h2>
+              <p class="panel-note" id="compare-subtitle">From benchmarks/results.csv (3-run median)</p>
+            </div>
+            <div id="live-comparison-bars" class="compare-bars"></div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- VIEW 2: BENCHMARKS & EXTENSION -->
+    <section
+      id="panel-benchmarks"
+      class="view-panel"
+      role="tabpanel"
+      aria-labelledby="tab-benchmarks"
+      hidden
+    >
+      <div class="bench-layout">
+        <div class="bench-charts-grid">
+          <div class="panel chart-panel">
+            <div class="panel-header">
+              <div>
+                <h2 class="panel-title">Strong Scaling Speedup (N = 2,400)</h2>
+                <p class="panel-note">T(1) / T(P) across node0..node4 · Peak at P = 6 before host-core oversubscription</p>
+              </div>
+              <div class="series-legend" id="legend-scaling"></div>
+            </div>
+            <div class="svg-chart-wrap">
+              <svg id="chart-speedup" viewBox="0 0 640 340" role="img" aria-label="Strong scaling speedup chart"></svg>
+              <div class="chart-tooltip" id="tooltip-speedup" hidden></div>
+            </div>
+          </div>
+
+          <div class="panel chart-panel">
+            <div class="panel-header">
+              <div>
+                <h2 class="panel-title">Extension: Time per Step vs. N (P = 10)</h2>
+                <p class="panel-note">Serial O(N²) vs. MPI Allgatherv, Ring Sendrecv, and Ray · Crossover at N = 1,200</p>
+              </div>
+              <div class="series-legend" id="legend-nsweep"></div>
+            </div>
+            <div class="svg-chart-wrap">
+              <svg id="chart-nsweep" viewBox="0 0 640 340" role="img" aria-label="Time per step versus N chart"></svg>
+              <div class="chart-tooltip" id="tooltip-nsweep" hidden></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="bench-secondary-grid">
+          <div class="panel chart-panel">
+            <div class="panel-header">
+              <div>
+                <h2 class="panel-title">Parallel Efficiency (Speedup / P)</h2>
+                <p class="panel-note">N = 2,400 · Shows communication &amp; synchronization overhead as P grows</p>
+              </div>
+            </div>
+            <div class="svg-chart-wrap">
+              <svg id="chart-efficiency" viewBox="0 0 640 280" role="img" aria-label="Parallel efficiency chart"></svg>
+              <div class="chart-tooltip" id="tooltip-efficiency" hidden></div>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-header">
+              <div>
+                <h2 class="panel-title">MPI Byte-Traffic &amp; Crossover Analysis</h2>
+                <p class="panel-note">Q&amp;A formula: 24 bytes/body (3 × float64 coordinates)</p>
+              </div>
+            </div>
+            <div class="calc-controls">
+              <div class="field-group">
+                <div class="field-label-row">
+                  <label for="calc-n">Bodies (N)</label>
+                  <span class="mono-val" id="calc-n-val">1,000</span>
+                </div>
+                <input id="calc-n" type="range" min="240" max="4800" step="120" value="1000" />
+              </div>
+              <div class="field-group">
+                <div class="field-label-row">
+                  <label for="calc-p">Processes (P)</label>
+                  <span class="mono-val" id="calc-p-val">4</span>
+                </div>
+                <input id="calc-p" type="range" min="1" max="10" step="1" value="10" />
+              </div>
+            </div>
+            <dl class="metric-list">
+              <div class="metric-row">
+                <dt>Per-rank received: 24 × (N/P) × (P−1)</dt>
+                <dd class="mono-val" id="calc-per-rank">0 B</dd>
+              </div>
+              <div class="metric-row">
+                <dt>Aggregate traffic: 24 × N × (P−1)</dt>
+                <dd class="mono-val" id="calc-aggregate">0 B</dd>
+              </div>
+              <div class="metric-row">
+                <dt>Allgather global buffer: 24 × N</dt>
+                <dd class="mono-val" id="calc-allgather-mem">0 B</dd>
+              </div>
+              <div class="metric-row">
+                <dt>Ring buffer footprint: 2 × 24 × (N/P)</dt>
+                <dd class="mono-val" id="calc-ring-mem">0 B</dd>
+              </div>
+            </dl>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header table-header">
+            <div>
+              <h2 class="panel-title">Raw Benchmark Measurements (benchmarks/results.csv)</h2>
+              <p class="panel-note" id="table-count-note">Showing 39 measured configurations (3 repetitions each)</p>
+            </div>
+            <div class="table-filters">
+              <label class="sr-only" for="filter-suite">Filter suite</label>
+              <select id="filter-suite" class="select-input">
+                <option value="all">All suites</option>
+                <option value="scaling">Strong Scaling (N=2400)</option>
+                <option value="nsweep">N-Sweep (P=10)</option>
+              </select>
+              <label class="sr-only" for="filter-mode">Filter mode</label>
+              <select id="filter-mode" class="select-input">
+                <option value="all">All modes</option>
+                <option value="serial">Serial</option>
+                <option value="allgather">MPI Allgatherv</option>
+                <option value="ring">MPI Ring Sendrecv</option>
+                <option value="ray">Ray</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="table-scroll">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Suite</th>
+                  <th>Mode</th>
+                  <th class="num">N</th>
+                  <th class="num">P</th>
+                  <th class="num">Run 1 (s)</th>
+                  <th class="num">Run 2 (s)</th>
+                  <th class="num">Run 3 (s)</th>
+                  <th class="num">Median (s)</th>
+                  <th class="num">ms / step</th>
+                  <th class="num">Speedup</th>
+                  <th class="num">Efficiency</th>
+                </tr>
+              </thead>
+              <tbody id="results-tbody"></tbody>
+            </table>
+          </div>
+          <p class="empty-msg" id="results-empty" hidden>No benchmark rows match the selected filters.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 3: CORRECTNESS & FAILURE LOG -->
+    <section
+      id="panel-evidence"
+      class="view-panel"
+      role="tabpanel"
+      aria-labelledby="tab-evidence"
+      hidden
+    >
+      <div class="evidence-grid">
+        <div class="panel chart-panel">
+          <div class="panel-header">
+            <div>
+              <h2 class="panel-title">200-Step Energy Drift (N = 240, Δt = 0.005)</h2>
+              <p class="panel-note">Measured |E(t) − E(0)| / |E(0)| across Serial, MPI Allgatherv, Ring, and Ray (&lt; 0.0017%)</p>
+            </div>
+          </div>
+          <div class="svg-chart-wrap">
+            <svg id="chart-energy" viewBox="0 0 640 300" role="img" aria-label="200-step relative energy drift chart"></svg>
+            <div class="chart-tooltip" id="tooltip-energy" hidden></div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header">
+            <div>
+              <h2 class="panel-title">Correctness Gate (tests/test_correctness.py)</h2>
+              <p class="panel-note">Tolerance: rtol = 1e-10, atol = 1e-12 · max drift ≤ 0.05% · 15 / 15 PASS</p>
+            </div>
+            <span class="badge-pass">15 / 15 PASS</span>
+          </div>
+          <div class="table-scroll">
+            <table class="data-table compact">
+              <thead>
+                <tr>
+                  <th>Mode</th>
+                  <th class="num">P</th>
+                  <th class="num">N</th>
+                  <th class="num">max |Δr|</th>
+                  <th class="num">max |Δv|</th>
+                  <th class="num">Drift %</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="correctness-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="evidence-bottom-grid">
+        <div class="panel">
+          <div class="panel-header">
+            <div>
+              <h2 class="panel-title">Real Failure Log: Ray Head Killed by PTY SIGHUP</h2>
+              <p class="panel-note">Recorded in docs/FAILURE_LOG.md from live 5-node cluster testing</p>
+            </div>
+          </div>
+          <ol class="failure-timeline">
+            <li>
+              <strong>1. Symptom:</strong> <code>make smoke-ray</code> registered all 5 Ray nodes (<code>0.0/10.0 CPU</code>), then immediately failed on the next line with <code>Ray is not running at node0:6379</code>.
+            </li>
+            <li>
+              <strong>2. Evidence:</strong> <code>ss -tlnp</code> and <code>ps aux</code> showed port <code>6379</code> closed and zero <code>gcs_server</code> processes on <code>node0</code>, empty <code>.err</code> logs, and <code>node1</code> logging <code>Connection to the node was broken</code>.
+            </li>
+            <li>
+              <strong>3. Root Cause:</strong> Running <code>docker compose exec</code> without <code>-T</code> from an interactive terminal allocated a PTY; exiting <code>ray_up.sh</code> closed the PTY and delivered <code>SIGHUP</code> to Ray's head process.
+            </li>
+            <li>
+              <strong>4. Fix &amp; Verification:</strong> Detached Ray startup with <code>nohup setsid ... &lt;/dev/null</code> in <code>ray_up.sh</code> and added <code>-T</code> in <code>Makefile</code>; verified under a real PTY (<code>script -q -e -c 'make smoke-ray' /dev/null</code>) with 10 CPUs active across 5 nodes.
+            </li>
+          </ol>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header">
+            <div>
+              <h2 class="panel-title">Team Gravity Gurus &amp; 5-Node Cluster</h2>
+              <p class="panel-note">SCx61 Distributed Computing · BFCAI Benha University · Fall 2026</p>
+            </div>
+          </div>
+          <div class="table-scroll">
+            <table class="data-table compact">
+              <thead>
+                <tr>
+                  <th>Member</th>
+                  <th>GitHub</th>
+                  <th>Owned Modules</th>
+                  <th class="num">Share</th>
+                </tr>
+              </thead>
+              <tbody id="team-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span>Gravity Gurus · 5-Node Docker MPI + Ray N-Body Capstone</span>
+    <span>Keyboard: <kbd>Space</kbd> Play/Pause · <kbd>.</kbd> Step · <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> Switch Tabs</span>
+  </footer>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
