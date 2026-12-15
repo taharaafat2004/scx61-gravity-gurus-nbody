@@ -1,11 +1,11 @@
 # Contributions — Gravity Gurus
 
-This file records the team's agreed **Phase 1 file ownership and commit responsibilities**. It is a work allocation plan, not a claim that all future project contributions or effort percentages are already finalized. Each member must commit and push their assigned work using their own GitHub account.
+> Git commit history (`git shortlog -sn`) must align with this table before the `v1.0` freeze.
 
-| Member | Name | GitHub Handle | Assigned files / responsibility |
-| :---: | --- | --- | --- |
-| 1 | Abdulhalim Nasr Hassan AbolAta AbolAta | `abdelhalim-nasrh-crypto` | `Dockerfile`, `entrypoint.sh`, `requirements.txt`, `docker-compose.yml`, `hostfile` — Docker image, container entrypoint, dependencies, and MPI cluster setup |
-| 2 | Ziad Mohammad Shawky Mahmoud | `ziadm2004` | `.gitignore`, `.gitattributes`, `.env.example`, `tests/`, `docs/`, `benchmarks/`, `src/distributed/` — repository setup and initial directory/module structure |
-| 3 | Osama Mohammad Helal Mohammad Eissa | `Osama-Helal12` | `src/common/ic.py`, `data/` — deterministic initial-condition generation, sample data, and data instructions |
-| 4 | Taha Raafat Mostafa Fahmy | `taharaafat2004` | `src/common/integrator.py`, `src/common/physics.py` — gravitational physics, energy calculations, and Velocity-Verlet integration |
-| 5 | Abdulrahman Ahmed Mohammad Mohammad | `Abdulrahman-Hekal` | `src/serial/`, `Makefile`, `README.md`, `CONTRIBUTIONS.md` — serial baseline, project commands, and project documentation |
+| Member | GitHub Handle | Files / Parts Owned | Agreed Contribution (%) |
+| :--- | :--- | :--- | :---: |
+| Abdulhalim Nasr Hassan AbolAta | `@abdelhalim-nasrh-crypto` | 5-node `docker-compose.yml`, `Dockerfile` (MPI + Ray), `Makefile`, `data/` | 20% |
+| Ziad Mohammad Shawky Mahmoud | `@ziadm2004` | `src/common/`, `src/serial/` | 20% |
+| Osama Mohammad Helal Mohammad Eissa | `@Osama-Helal12` | `src/distributed/partitioning.py`, `exchange_allgather.py`, `nbody_mpi.py` | 20% |
+| Taha Raafat Mostafa Fahmy | `@taharaafat2004` | `src/distributed/exchange_ring.py`, `tests/test_correctness.py` | 20% |
+| Abdulrahman Ahmed Mohammad Mohammad Salem | `@Abdulrahman-Hekal` | `src/distributed/nbody_ray.py`, `ray_up.sh`/`ray_down.sh`, `benchmarks/`, charts, `docs/FAILURE_LOG.md`, `README.md`, slides/video | 20% |
